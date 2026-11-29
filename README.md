@@ -1,28 +1,46 @@
 # Parker for Rokid Glasses
 
-**An open-source home screen and voice assistant for Rokid Glasses, by [Parkways](https://parkways.com.au).**
+**Turn Rokid Glasses into a heads-up ops screen and a hands-free line to your own AI assistant.**
+Open source, by [Parkways](https://parkways.com.au).
 
-Parker replaces the glasses' stock launcher with an ops board you can read at a glance, and a voice assistant that
-answers hands free. Everything the glasses show comes from a server you run, over HTTPS, with a key bound to one
-pair of glasses.
+<p align="center"><img src="docs/board.png" alt="The Parker Ops board on the glasses: four counts, the next meeting, the time and battery" width="360"></p>
 
+## What is this?
+
+Parker is the AI assistant Parkways built to run a disability support business day to day: rosters, notes,
+invoices, compliance, the inbox. This repository is the part that lives on a pair of **Rokid Glasses**.
+
+Put the glasses on and, instead of Rokid's own home screen, you see Parker's **Ops board**: the handful of
+numbers that need you right now (alerts, open items, roster gaps, missing notes) and your next meeting. Tap the
+side of the glasses and talk: Parker answers out loud and the words stay on the lens. Hold the side and Parker
+looks through the camera and answers about what you're looking at.
+
+The glasses do no thinking themselves. They send what you said (and any photo) to **your own server**, and your
+server decides the answer with whatever speech-to-text, AI model and voice you choose. That keeps your data on
+your infrastructure and lets you swap any piece without touching the glasses.
+
+## How it works
+
+```mermaid
+flowchart LR
+  G["Rokid Glasses<br/>(this app)"] -- "your voice, a photo<br/>HTTPS + this pair's key" --> S["Your Parker server<br/>(PROTOCOL.md)"]
+  S -- "the answer: words + voice" --> G
+  S -- "every minute: board counts, alerts" --> G
+  S --- A["Your speech-to-text,<br/>AI model and voice"]
 ```
- ◐ PARKER                    09:12 · 84%
- ● READY
- ╭──────────────╮ ╭──────────────╮
- │ HQ ALERTS    │ │ LEDGER       │
- │ 3            │ │ 4            │
- ╰──────────────╯ ╰──────────────╯
- ╭──────────────╮ ╭──────────────╮
- │ ROSTER GAPS  │ │ NOTES MISSING│
- │ 2            │ │ 12           │
- ╰──────────────╯ ╰──────────────╯
- ╭───────────────────────────────╮
- │ NEXT                          │
- │ 9:30 A.B.                     │
- ╰───────────────────────────────╯
- PARKWAYS · tap to talk · hold for camera
-```
+
+1. **Talk:** a tap records you until you stop, then `POST .../voice` sends the clip. The server replies with what
+   it heard, what to say and (optionally) the audio in its own voice.
+2. **Glance:** once a minute the app asks `GET .../home` for the board and `GET .../news` for anything new.
+3. **Stay in control:** every request carries a key that belongs to that one pair of glasses; the server decides
+   what each pair may see or do.
+
+## Try it in four steps
+
+1. Run the demo server (`server/demo_server.py`) behind HTTPS, or point at your own server.
+2. Copy `parker.properties.example` to `parker.properties` and fill in your server, key and account.
+3. `./gradlew assembleDebug`, then install the APK from the Hi Rokid app (Glasses app management > Install a new app).
+4. Open Parker on the glasses once and accept "set as home". From then on the glasses wake to the board.
 
 ## What it does
 

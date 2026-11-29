@@ -22,8 +22,8 @@ android {
         // (WifiManager.setWifiEnabled), and Rokid's system turns the glasses' Wi-Fi
         // off to save power. Runtime permissions still apply at 28.
         targetSdk 28
-        versionCode 21
-        versionName '0.2.10'
+        versionCode 22
+        versionName '0.2.11'
         buildConfigField 'String', 'PARKER_URL', q(parker.getProperty('parker.url', 'https://parker.example.com/parker/rokid/voice'))
         buildConfigField 'String', 'PARKER_KEY', q(parker.getProperty('parker.key', ''))
         buildConfigField 'String', 'PARKER_ACCOUNT', q(parker.getProperty('parker.account', 'glasses'))
