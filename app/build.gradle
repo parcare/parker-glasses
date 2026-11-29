@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The server address, key and account come from parker.properties
+// (gitignored; copy parker.properties.example). Never commit a real key.
+def parker = new Properties()
+def parkerFile = rootProject.file('parker.properties')
+if (parkerFile.exists()) {
+    parkerFile.withInputStream { parker.load(it) }
+}
+def q = { String s -> '"' + (s ?: '').replace('\\', '\\\\').replace('"', '\\"') + '"' }
+
+android {
+    namespace 'au.com.parcare.parker.glasses'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'au.com.parcare.parker.glasses'
+        minSdk 26
+        // 28: from Android 10, only apps targeting 28 or lower may switch Wi-Fi on
+        // (WifiManager.setWifiEnabled), and Rokid's system turns the glasses' Wi-Fi
+        // off to save power. Runtime permissions still apply at 28.
+        targetSdk 28
+        versionCode 21
+        versionName '0.2.10'
+        buildConfigField 'String', 'PARKER_URL', q(parker.getProperty('parker.url', 'https://parker.example.com/parker/rokid/voice'))
+        buildConfigField 'String', 'PARKER_KEY', q(parker.getProperty('parker.key', ''))
+        buildConfigField 'String', 'PARKER_ACCOUNT', q(parker.getProperty('parker.account', 'glasses'))
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+}

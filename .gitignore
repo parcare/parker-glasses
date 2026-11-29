@@ -1,0 +1,7 @@
+# parker.properties holds this pair of glasses' key: never commit it.
+parker.properties
+local.properties
+.gradle/
+build/
+app/build/
+*.apk

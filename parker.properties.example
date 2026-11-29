@@ -1,0 +1,5 @@
+# Copy to parker.properties (gitignored) and fill in. Your Parker server's
+# /voice address; /news and /home sit beside it. See PROTOCOL.md.
+parker.url=https://parker.example.com/parker/rokid/voice
+parker.key=PASTE_THIS_GLASSES_KEY
+parker.account=glasses

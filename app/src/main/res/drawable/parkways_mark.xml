@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Parkways mark, in the glasses' one green: black is clear on the
+     waveguide. A trade mark: see README.md before shipping a fork. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="28dp"
+    android:viewportWidth="400"
+    android:viewportHeight="400">
+    <path
+        android:fillColor="#3CFF6E"
+        android:pathData="M182.1,306.67A114.08,114.08 0,1 0,111.18 141.17A99.36,99.36 0,1 1,182.1 306.67Z" />
+    <path
+        android:fillColor="#3CFF6E"
+        android:pathData="M89.6,211.04a88.32,88.32 0,1 0,176.64 0a88.32,88.32 0,1 0,-176.64 0Z" />
+</vector>
