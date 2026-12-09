@@ -157,6 +157,7 @@ class Hub:
     def __init__(self):
         self.waiters: dict[str, asyncio.Future] = {}
         self.pending: list[str] = []                                # answers nobody was waiting for
+        self.forwards: dict[str, Callable[[dict], None]] = {}       # relay turns: later answers go back there
 
     def wait(self, chat_id: str) -> asyncio.Future:
         """Register before Claude hears the turn, so a fast reply can't slip past."""
@@ -172,6 +173,10 @@ class Hub:
         fut = self.waiters.pop(chat_id, None)
         if fut is not None and not fut.done():
             fut.set_result(reply)
+            return True
+        forward = self.forwards.get(chat_id)
+        if forward is not None:
+            forward(reply)
             return True
         if reply.get("status") not in ("ignored", "stop") and reply.get("text"):
             self.pending = (self.pending + [reply["text"]])[-MAX_PENDING:]
@@ -312,7 +317,17 @@ def build(directory: Path | None = None, write: Callable[[dict], None] | None = 
                 return await asyncio.to_thread(spoken, "setup", "", "Speech to text isn't set up on the bridge.")
             return await asyncio.to_thread(spoken, "missed", "", "I didn't catch that.")
 
-        meta = {"chat_id": chat_id, "account": account, "listen": "followup" if followup else "tap"}
+        reply = await ask(heard, image, account, "followup" if followup else "tap", chat_id, wait_s)
+        if reply is None:
+            return await asyncio.to_thread(spoken, "working", heard, "Still working on it. I'll tell you when it's done.")
+        if reply["status"] in ("ignored", "stop"):
+            return {"status": reply["status"], "heard": heard, "say": "", "audio": None}
+        return await asyncio.to_thread(spoken, reply["status"], heard, reply["text"])
+
+    async def ask(heard: str, image: bytes, account: str, listen: str, chat_id: str, wait: float) -> dict | None:
+        """One turn into Claude Code; its reply, or None if it didn't come within `wait` seconds
+        (a later reply then goes to /news, or back to the relay that sent the turn)."""
+        meta = {"chat_id": chat_id, "account": account, "listen": listen}
         if image:
             photo = inbox / f"{int(time.time())}-{chat_id}.jpg"
             private_write(photo, image)
@@ -325,15 +340,15 @@ def build(directory: Path | None = None, write: Callable[[dict], None] | None = 
         fut = hub.wait(chat_id)
         try:
             await channel.push(heard or "(a photo from the glasses, nothing said)", meta)
-            reply = await asyncio.wait_for(fut, wait_s)
+            reply = await asyncio.wait_for(fut, wait)
         except asyncio.TimeoutError:
-            return await asyncio.to_thread(spoken, "working", heard, "Still working on it. I'll tell you when it's done.")
+            return None
         finally:
             hub.forget(chat_id)
         stats["reply_secs"] = round(time.monotonic() - started)
-        if reply["status"] in ("ignored", "stop"):
-            return {"status": reply["status"], "heard": heard, "say": "", "audio": None}
-        return await asyncio.to_thread(spoken, reply["status"], heard, reply["text"])
+        return reply
+
+    app.state.ask = ask
 
     @app.get(PREFIX + "/news")
     async def news(request: Request):
@@ -411,6 +426,10 @@ async def serve() -> None:
                 os._exit(1)
         http_task = loop.create_task(run_http())
         log(f"listening on http://{host}:{port}{PREFIX}/voice")
+        relay_url, relay_key = os.environ.get("PARKER_RELAY_URL") or "", os.environ.get("PARKER_RELAY_KEY") or ""
+        if relay_url and relay_key:
+            from claude_channel.relay import run_relay
+            loop.create_task(run_relay(relay_url, relay_key, app.state.ask, hub, channel))
     else:
         log("not listening: this Claude Code wasn't started with --dangerously-load-development-channels "
             "(set PARKER_CHANNEL_LISTEN=always to override)")

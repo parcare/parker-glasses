@@ -127,6 +127,13 @@ claude --dangerously-load-development-channels server:parker-glasses
 tailscale funnel 8790
 ```
 
+**Relay mode (no tunnel, any network).** If your glasses already talk to a Parker server you run, the
+bridge can dial out to it instead: set `PARKER_RELAY_URL=https://<your server>/parker/rokid/relay` and
+`PARKER_RELAY_KEY=<the relay key that server bound to your glasses>` in the `.env`. The bridge long-polls
+`GET .../next` for turns (the server has already turned speech into words) and posts each answer to
+`POST .../reply`; see `server/claude_channel/relay.py` for the two routes. Nothing on your computer is
+open to the network, and the glasses app doesn't change.
+
 **5. Point the glasses at it** in `parker.properties`, using the key from step 2, then build and install as above.
 No tunnel and no ADB cable? Use `http://<your computer's address on the same Wi-Fi or hotspot>:8790/...` with
 `PARKER_CHANNEL_HOST=0.0.0.0`: plain HTTP is allowed to that one private address only. `parker.id` and

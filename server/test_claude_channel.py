@@ -189,3 +189,63 @@ def test_board_is_claude_code_status(tmp_path, stt):
     assert j["labels"]["hq"] == "Asked today" and j["labels"]["next"] == "Claude Code"
     channel.ready = False
     assert client.get("home", headers=headers()).json()["next_text"] == "Offline"
+
+
+def test_relay_takes_a_turn_from_the_server_and_posts_the_answer(tmp_path, monkeypatch):
+    """Relay mode: the bridge long-polls a Parker server for turns instead of the glasses calling in."""
+    import asyncio
+    import base64
+    from claude_channel import relay
+
+    app, hub, channel, sent = bridge_with_fake_claude(tmp_path, KEY, ACCOUNT)
+    turns = [{"turn": {"id": "apk-1", "text": "what's on today", "listen": "tap", "account": "nic",
+                       "image": base64.b64encode(b"\xff\xd8jpeg").decode()}}]
+    posted, keys_seen = [], set()
+
+    def fake_call(method, url, key, body=None, timeout=20.0):
+        keys_seen.add(key)
+        if method == "GET":
+            assert url == "https://parker.example/relay/next"
+            return turns.pop(0) if turns else {"turn": None}
+        assert url == "https://parker.example/relay/reply"
+        posted.append(body)
+        return {"ok": True}
+
+    monkeypatch.setattr(relay, "_call", fake_call)
+
+    async def run():
+        task = asyncio.create_task(relay.run_relay("https://parker.example/relay/", "relay-key",
+                                                   app.state.ask, hub, channel))
+        for _ in range(100):
+            if posted:
+                break
+            await asyncio.sleep(0.02)
+        task.cancel()
+
+    asyncio.run(run())
+    assert posted == [{"id": "apk-1", "status": "answered", "text": "You said: what's on today"}]
+    assert keys_seen == {"relay-key"}
+    meta = channel_messages(sent)[0]["meta"]
+    assert meta["chat_id"] == "relay-apk-1" and meta["account"] == "nic"
+    assert Path(meta["image_path"]).read_bytes() == b"\xff\xd8jpeg"
+
+
+def test_relay_sends_a_later_answer_back_too(tmp_path, monkeypatch):
+    """Claude says "working" first, then answers: both go back to the server."""
+    import asyncio
+    from claude_channel import relay
+
+    app, hub, channel, sent = bridge_with_fake_claude(
+        tmp_path, KEY, ACCOUNT, answer=lambda content, meta: {"text": "On it.", "status": "working"})
+    posted = []
+    monkeypatch.setattr(relay, "_call", lambda m, u, k, body=None, timeout=20.0:
+                        posted.append(body) or {"ok": True} if m == "POST" else {"turn": None})
+
+    async def run():
+        await relay.handle({"id": "apk-2", "text": "summarise my inbox"}, "https://x/relay", "k", app.state.ask, hub)
+        assert hub.deliver("relay-apk-2", {"status": "answered", "text": "Three emails need you."})
+        await asyncio.sleep(0.05)
+
+    asyncio.run(run())
+    assert [p["status"] for p in posted] == ["working", "answered"]
+    assert posted[1]["text"] == "Three emails need you." and hub.pending == []
