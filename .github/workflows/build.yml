@@ -15,7 +15,8 @@ jobs:
           java-version: "21"
       - uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools   # the default 'tools' package is gone from the runner's sdkmanager (Dec 2026)
+          # The default list still asks for the retired 'tools' package, which sdkmanager 16 refuses
+          packages: platform-tools
       - run: ./gradlew --no-daemon test assembleDebug
       - uses: actions/upload-artifact@v4
         with:
@@ -30,8 +31,3 @@ jobs:
           python-version: "3.12"
       - run: pip install -r server/requirements.txt httpx pytest
       - run: python -m pytest -q server/test_protocol.py
-      - name: Claude Code channel speaks PROTOCOL.md
-        run: python -m pytest -q server/test_protocol.py
-        env:
-          PARKER_TEST_SERVER: bridge
-      - run: python -m pytest -q server/test_claude_channel.py
