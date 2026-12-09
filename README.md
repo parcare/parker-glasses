@@ -78,6 +78,73 @@ a small FastAPI server that speaks it with demo figures, so the board and the vo
 wire in your own speech-to-text, model and voice. The app only talks HTTPS, so put the server behind one
 (Caddy, a Cloudflare tunnel or Tailscale Funnel all work).
 
+## Use it with Claude Code
+
+`server/claude_channel/` turns the glasses into a front end for a live [Claude Code](https://claude.com/claude-code)
+session. It is an MCP channel server that speaks PROTOCOL.md: each question you ask on the glasses arrives in
+the session as a `<channel source="parker-glasses">` message, with the photo when you took one, and Claude
+answers with the `reply` tool, so every tool, MCP server and skill in that session works from the glasses. Work
+that takes longer comes back as an alert at the glasses' next check, within a minute.
+
+**1. Install** (Python 3.10 or later):
+
+```bash
+cd parker-glasses
+python3 -m venv .venv && .venv/bin/pip install -r server/requirements.txt
+```
+
+**2. Pair a pair of glasses.** Each pair gets its own key, bound to one account and stored in
+`~/.claude/channels/parker-glasses/keys.json` (mode 0600). The key is printed once:
+
+```bash
+.venv/bin/python server/claude_channel pair glasses
+```
+
+**3. Add the channel to the project you'll work in**, in its `.mcp.json` (use your own absolute paths):
+
+```json
+{
+  "mcpServers": {
+    "parker-glasses": {
+      "command": "/home/you/parker-glasses/.venv/bin/python",
+      "args": ["/home/you/parker-glasses/server/claude_channel"],
+      "env": { "PARKER_STT_URL": "https://api.openai.com/v1/audio/transcriptions" }
+    }
+  }
+}
+```
+
+So answers don't wait on an approval prompt, allow the reply tool in that project's `.claude/settings.json`:
+`{"permissions": {"allow": ["mcp__parker-glasses__reply"]}}`.
+
+**4. Launch Claude Code with the channel**, then expose the bridge over HTTPS (it listens on `127.0.0.1:8790`):
+
+```bash
+claude --dangerously-load-development-channels server:parker-glasses
+```
+
+```bash
+tailscale funnel 8790
+```
+
+**5. Point the glasses at it** in `parker.properties`, using the key from step 2, then build and install as above:
+
+```properties
+parker.url=https://<your HTTPS host>/parker/rokid/voice
+parker.key=<the key from step 2>
+parker.account=glasses
+```
+
+Speech-to-text and voice are pluggable. Set `PARKER_STT_URL` to any OpenAI-compatible transcription endpoint
+(OpenAI, Groq, a local whisper.cpp server) with `PARKER_STT_KEY`, or `PARKER_STT_CMD` to a local command that
+prints the words of a WAV file. With no voice set, answers come back as text and the glasses speak them in
+their own voice; `PARKER_TTS_URL` or `PARKER_TTS_CMD` gives Claude a voice of its own. Keep keys out of a
+committed `.mcp.json`: put them in `~/.claude/channels/parker-glasses/.env` (mode 0600). The board is blank by
+default. Other settings: `PARKER_CHANNEL_PORT`, `PARKER_CHANNEL_HOST`, and `PARKER_CHANNEL_LISTEN=always` to listen
+even when Claude Code wasn't started with the channels flag. `GET /parker/rokid/health` is the only route that
+answers without a key. `PARKER_TEST_SERVER=bridge pytest server/test_protocol.py` checks the bridge against
+PROTOCOL.md.
+
 ## Security
 
 - Give each pair of glasses its own key and bind it to that pair's account on the server; refuse a key on any

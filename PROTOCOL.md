@@ -78,3 +78,5 @@ initials only: the lens is readable by anyone beside you.
 `server/test_protocol.py` checks a server against this protocol: in-process against the demo server with
 `pytest server/test_protocol.py`, or against yours with `PARKER_TEST_URL=https://<host>/parker/rokid`,
 `PARKER_TEST_KEY` and `PARKER_TEST_ACCOUNT` set. The voice checks send silence only.
+`PARKER_TEST_SERVER=bridge` runs the in-process checks against the Claude Code channel (`server/claude_channel/`)
+instead of the demo server.
