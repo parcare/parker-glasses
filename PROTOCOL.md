@@ -72,3 +72,9 @@ The Ops board, asked once a minute while the app is open.
 
 A count that is `null` shows as a dash. Any `status` other than `board` blanks the board. Send counts and
 initials only: the lens is readable by anyone beside you.
+
+## Test your server
+
+`server/test_protocol.py` checks a server against this protocol: in-process against the demo server with
+`pytest server/test_protocol.py`, or against yours with `PARKER_TEST_URL=https://<host>/parker/rokid`,
+`PARKER_TEST_KEY` and `PARKER_TEST_ACCOUNT` set. The voice checks send silence only.
