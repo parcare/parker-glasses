@@ -152,3 +152,7 @@ def test_home_board_shape(client):
     who = j.get("next_who") or ""
     assert len(who) <= 12 and " " not in who.strip(".").replace(". ", "."), \
         "next_who is initials only: the lens is readable by anyone beside you"
+    assert len(j.get("next_text") or "") <= 22, "next_text fits the wide tile"
+    labels = j.get("labels") or {}
+    assert isinstance(labels, dict) and set(labels) <= {"hq", "ledger", "gaps", "notes", "next"}
+    assert all(isinstance(v, str) and len(v) <= 14 for v in labels.values()), "a label fits its tile"

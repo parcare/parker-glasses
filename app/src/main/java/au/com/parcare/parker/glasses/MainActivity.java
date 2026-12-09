@@ -91,6 +91,7 @@ public class MainActivity extends Activity {
     private Typeface outfit, outfitBold;
     private LinearLayout board, talk;
     private final TextView[] cells = new TextView[BOARD_ROWS.length];
+    private final TextView[] captions = new TextView[BOARD_ROWS.length];
     private final Runnable boardTick = this::checkBoard;
     private final Runnable clockTick = new Runnable() {
         @Override public void run() {
@@ -418,6 +419,8 @@ public class MainActivity extends Activity {
         t.setPadding(dp(12), dp(8), dp(12), dp(8));
         TextView label = text(BOARD_ROWS[i].toUpperCase(Locale.US), 11, DIM, false);
         label.setLetterSpacing(0.1f);
+        label.setSingleLine(true);
+        captions[i] = label;
         cells[i] = text("–", i == 4 ? 24 : 30, GREEN, true);
         t.addView(label);
         t.addView(cells[i]);
@@ -1056,16 +1059,26 @@ public class MainActivity extends Activity {
                 boolean live = "board".equals(j.optString("status", ""));
                 String who = !live || j.isNull("next_who") ? "" : j.optString("next_who", "");
                 long at = !live || j.isNull("next_at") ? 0 : j.optLong("next_at", 0);
+                String nextText = !live || j.isNull("next_text") ? "" : j.optString("next_text", "");
+                JSONObject names = live ? j.optJSONObject("labels") : null;
+                final String[] caps = new String[BOARD_ROWS.length];
+                for (int i = 0; i < caps.length; i++) {
+                    String given = names == null || names.isNull(Wire.BOARD_KEYS[i]) ? "" : names.optString(Wire.BOARD_KEYS[i], "");
+                    caps[i] = Wire.label(given, BOARD_ROWS[i]);
+                }
                 final String[] v = {
                     Wire.count(live ? num(j, "hq") : -1),
                     Wire.count(live ? num(j, "ledger") : -1),
                     Wire.count(live ? num(j, "gaps") : -1),
                     Wire.count(live ? num(j, "notes") : -1),
-                    live ? Wire.nextCell(at, who, TimeZone.getDefault(), System.currentTimeMillis()) : "–",
+                    live ? Wire.wideCell(nextText, at, who, TimeZone.getDefault(), System.currentTimeMillis()) : "–",
                 };
                 ui.post(() -> {
                     if (closed) return;
-                    for (int i = 0; i < cells.length; i++) cells[i].setText(v[i]);
+                    for (int i = 0; i < cells.length; i++) {
+                        cells[i].setText(v[i]);
+                        captions[i].setText(caps[i]);
+                    }
                 });
             } catch (Exception ignored) {
                 // a missed read keeps the last numbers; tried again next minute

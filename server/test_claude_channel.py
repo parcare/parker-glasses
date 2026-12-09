@@ -178,3 +178,14 @@ def test_silence_has_no_sound():
         w.setframerate(16000)
         w.writeframes(b"\0\0" * 16000)
     assert not speech.has_sound(silent.getvalue()) and speech.has_sound(tone())
+
+
+def test_board_is_claude_code_status(tmp_path, stt):
+    client, hub, channel, sent = make(tmp_path)
+    client.post("voice", content=tone(), headers=headers(**{"Content-Type": "audio/wav"}))
+    j = client.get("home", headers=headers()).json()
+    assert j["status"] == "board" and j["next_text"] == "Ready"
+    assert (j["hq"], j["ledger"], j["gaps"]) == (1, 0, 0) and isinstance(j["notes"], int)
+    assert j["labels"]["hq"] == "Asked today" and j["labels"]["next"] == "Claude Code"
+    channel.ready = False
+    assert client.get("home", headers=headers()).json()["next_text"] == "Offline"

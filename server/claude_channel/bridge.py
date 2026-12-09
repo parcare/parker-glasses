@@ -36,6 +36,8 @@ PREFIX = "/parker/rokid"
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 CHAT_ID = re.compile(r"[^A-Za-z0-9_.-]")
 MAX_PENDING = 20
+BOARD_LABELS = {"hq": "Asked today", "ledger": "Working", "gaps": "Queued", "notes": "Reply secs",
+                "next": "Claude Code"}
 
 INSTRUCTIONS = """\
 Turns spoken on the user's Rokid glasses arrive as <channel source="parker-glasses" chat_id="..." \
@@ -253,6 +255,7 @@ def build(directory: Path | None = None, write: Callable[[dict], None] | None = 
     channel = Channel(hub, write)
     inbox = directory / "inbox"
     wait_s = float(os.environ.get("PARKER_CHANNEL_WAIT") or 160)    # the glasses give up at 175
+    stats = {"day": "", "asked": 0, "reply_secs": None}             # for the board
     app = FastAPI(title="Parker glasses channel for Claude Code", docs_url=None, redoc_url=None, openapi_url=None)
 
     def refused(request: Request):
@@ -314,6 +317,11 @@ def build(directory: Path | None = None, write: Callable[[dict], None] | None = 
             photo = inbox / f"{int(time.time())}-{chat_id}.jpg"
             private_write(photo, image)
             meta["image_path"] = str(photo)
+        today = time.strftime("%Y-%m-%d")
+        if stats["day"] != today:
+            stats.update(day=today, asked=0)
+        stats["asked"] += 1
+        started = time.monotonic()
         fut = hub.wait(chat_id)
         try:
             await channel.push(heard or "(a photo from the glasses, nothing said)", meta)
@@ -322,6 +330,7 @@ def build(directory: Path | None = None, write: Callable[[dict], None] | None = 
             return await asyncio.to_thread(spoken, "working", heard, "Still working on it. I'll tell you when it's done.")
         finally:
             hub.forget(chat_id)
+        stats["reply_secs"] = round(time.monotonic() - started)
         if reply["status"] in ("ignored", "stop"):
             return {"status": reply["status"], "heard": heard, "say": "", "audio": None}
         return await asyncio.to_thread(spoken, reply["status"], heard, reply["text"])
@@ -339,7 +348,15 @@ def build(directory: Path | None = None, write: Callable[[dict], None] | None = 
 
     @app.get(PREFIX + "/home")
     async def home(request: Request):
-        return refused(request) or {"status": "none"}               # a blank board
+        """The board as a Claude Code status screen: counts only, nothing from the conversation."""
+        no = refused(request)
+        if no:
+            return no
+        state = "Offline" if not channel.ready else "Working" if hub.waiters else "Ready"
+        return {"status": "board", "locked": False,
+                "hq": stats["asked"] if stats["day"] == time.strftime("%Y-%m-%d") else 0,
+                "ledger": len(hub.waiters), "gaps": len(hub.pending), "notes": stats["reply_secs"],
+                "next_at": 0, "next_who": "", "next_text": state, "labels": BOARD_LABELS}
 
     return app, hub, channel, keys
 

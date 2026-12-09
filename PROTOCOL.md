@@ -70,6 +70,10 @@ The Ops board, asked once a minute while the app is open.
 | `notes` | Notes missing |
 | `next_at`, `next_who` | Next: the meeting's start as unix seconds (shown in the glasses' own time zone) and up to a few initials; `0` for none |
 
+Optional: `labels` names the tiles, e.g. `{"hq": "Asked today", "next": "Claude Code"}` (keys `hq`, `ledger`,
+`gaps`, `notes`, `next`; up to 14 characters each), and `next_text` puts up to 22 characters in the wide tile in
+place of the meeting. Without them the app shows its own captions and the next meeting.
+
 A count that is `null` shows as a dash. Any `status` other than `board` blanks the board. Send counts and
 initials only: the lens is readable by anyone beside you.
 

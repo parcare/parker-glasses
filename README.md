@@ -127,7 +127,10 @@ claude --dangerously-load-development-channels server:parker-glasses
 tailscale funnel 8790
 ```
 
-**5. Point the glasses at it** in `parker.properties`, using the key from step 2, then build and install as above:
+**5. Point the glasses at it** in `parker.properties`, using the key from step 2, then build and install as above.
+No tunnel and no ADB cable? Use `http://<your computer's address on the same Wi-Fi or hotspot>:8790/...` with
+`PARKER_CHANNEL_HOST=0.0.0.0`: plain HTTP is allowed to that one private address only. `parker.id` and
+`parker.label` (say `au.com.you.parker.claude` and `Parker Claude`) install it beside your everyday build:
 
 ```properties
 parker.url=https://<your HTTPS host>/parker/rokid/voice
@@ -139,8 +142,8 @@ Speech-to-text and voice are pluggable. Set `PARKER_STT_URL` to any OpenAI-compa
 (OpenAI, Groq, a local whisper.cpp server) with `PARKER_STT_KEY`, or `PARKER_STT_CMD` to a local command that
 prints the words of a WAV file. With no voice set, answers come back as text and the glasses speak them in
 their own voice; `PARKER_TTS_URL` or `PARKER_TTS_CMD` gives Claude a voice of its own. Keep keys out of a
-committed `.mcp.json`: put them in `~/.claude/channels/parker-glasses/.env` (mode 0600). The board is blank by
-default. Other settings: `PARKER_CHANNEL_PORT`, `PARKER_CHANNEL_HOST`, and `PARKER_CHANNEL_LISTEN=always` to listen
+committed `.mcp.json`: put them in `~/.claude/channels/parker-glasses/.env` (mode 0600). The board becomes a Claude Code status screen: questions asked today, turns
+in progress, answers queued, the last reply time in seconds, and Ready, Working or Offline. Other settings: `PARKER_CHANNEL_PORT`, `PARKER_CHANNEL_HOST`, and `PARKER_CHANNEL_LISTEN=always` to listen
 even when Claude Code wasn't started with the channels flag. `GET /parker/rokid/health` is the only route that
 answers without a key. `PARKER_TEST_SERVER=bridge pytest server/test_protocol.py` checks the bridge against
 PROTOCOL.md.
