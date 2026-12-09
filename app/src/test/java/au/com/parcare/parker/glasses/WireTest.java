@@ -134,6 +134,19 @@ public class WireTest {
     }
 
     @Test
+    public void serverNamesTheTiles() {
+        assertEquals("ASKED TODAY", Wire.label("Asked today", "HQ alerts"));
+        assertEquals("HQ ALERTS", Wire.label("", "HQ alerts"));
+        assertEquals("HQ ALERTS", Wire.label(null, "HQ alerts"));
+        assertEquals(Wire.LABEL_MAX, Wire.label("A caption far too long for a tile", "x").length());
+        java.util.TimeZone shenzhen = java.util.TimeZone.getTimeZone("Asia/Shanghai");
+        long now = 1764456000000L;
+        assertEquals("Ready", Wire.wideCell("Ready", 0, "", shenzhen, now));
+        assertEquals("7:30 A.B.", Wire.wideCell("", 1764459000L, "A.B.", shenzhen, now));
+        assertEquals("–", Wire.wideCell(null, 0, "", shenzhen, now));
+    }
+
+    @Test
     public void asksForHomeUntilItHasIt() {
         long now = 1_000_000_000L;
         assertTrue(Wire.shouldAskHome(false, 31, now, now - 1000, 17, 18));          // new build: ask

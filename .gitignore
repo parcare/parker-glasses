@@ -5,3 +5,6 @@ local.properties
 build/
 app/build/
 *.apk
+.venv/
+__pycache__/
+.pytest_cache/

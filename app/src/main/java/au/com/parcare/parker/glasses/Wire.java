@@ -196,6 +196,26 @@ public final class Wire {
         return f.format(new java.util.Date(atSecs * 1000L)) + (w.isEmpty() ? "" : " " + w);
     }
 
+    /** Board keys, in tile order: the four counts, then the wide tile. */
+    public static final String[] BOARD_KEYS = {"hq", "ledger", "gaps", "notes", "next"};
+    public static final int LABEL_MAX = 14;
+    public static final int NEXT_TEXT_MAX = 22;
+
+    /**
+     * A tile's caption: the server's own from /home's optional "labels" (so a server can name its tiles),
+     * otherwise the default. Upper case, one line, at most LABEL_MAX characters.
+     */
+    public static String label(String given, String fallback) {
+        String t = clip(given, LABEL_MAX);
+        return (t.isEmpty() ? fallback : t).toUpperCase(java.util.Locale.US);
+    }
+
+    /** The wide tile: /home's optional "next_text" when given, otherwise the next meeting. */
+    public static String wideCell(String nextText, long atSecs, String who, java.util.TimeZone tz, long nowMs) {
+        String t = clip(nextText, NEXT_TEXT_MAX);
+        return t.isEmpty() ? nextCell(atSecs, who, tz, nowMs) : t;
+    }
+
     public static String errorLine(int status) {
         if (status == 401) return "Parker refused the key on these glasses.";
         if (status == 403) return "These glasses aren't paired with Parker.";

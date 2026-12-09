@@ -70,6 +70,10 @@ The Ops board, asked once a minute while the app is open.
 | `notes` | Notes missing |
 | `next_at`, `next_who` | Next: the meeting's start as unix seconds (shown in the glasses' own time zone) and up to a few initials; `0` for none |
 
+Optional: `labels` names the tiles, e.g. `{"hq": "Asked today", "next": "Claude Code"}` (keys `hq`, `ledger`,
+`gaps`, `notes`, `next`; up to 14 characters each), and `next_text` puts up to 22 characters in the wide tile in
+place of the meeting. Without them the app shows its own captions and the next meeting.
+
 A count that is `null` shows as a dash. Any `status` other than `board` blanks the board. Send counts and
 initials only: the lens is readable by anyone beside you.
 
@@ -78,3 +82,5 @@ initials only: the lens is readable by anyone beside you.
 `server/test_protocol.py` checks a server against this protocol: in-process against the demo server with
 `pytest server/test_protocol.py`, or against yours with `PARKER_TEST_URL=https://<host>/parker/rokid`,
 `PARKER_TEST_KEY` and `PARKER_TEST_ACCOUNT` set. The voice checks send silence only.
+`PARKER_TEST_SERVER=bridge` runs the in-process checks against the Claude Code channel (`server/claude_channel/`)
+instead of the demo server.

@@ -2,6 +2,7 @@
 
     pip install -r requirements.txt pytest httpx
     pytest server/test_protocol.py                         # against demo_server.py, in-process
+    PARKER_TEST_SERVER=bridge pytest server/test_protocol.py   # against the Claude Code channel, in-process
 
     # against your own server (HTTPS), with a real pair's key and account:
     PARKER_TEST_URL=https://parker.example.com/parker/rokid \
@@ -21,25 +22,31 @@ import pytest
 LIVE = os.environ.get("PARKER_TEST_URL", "").rstrip("/")
 KEY = os.environ.get("PARKER_TEST_KEY") or "demo-key-for-tests"
 ACCOUNT = os.environ.get("PARKER_TEST_ACCOUNT") or "glasses"
+SERVER = os.environ.get("PARKER_TEST_SERVER") or "demo"            # in-process: demo or bridge
 VOICE_STATUSES = {"answered", "gate", "working", "ignored", "stop"}
 NEWS_STATUSES = {"none", "news", "locked", "pairing", "sealed"}
 
 
 @pytest.fixture(scope="module")
-def client():
+def client(tmp_path_factory):
     if LIVE:
         import httpx
         assert LIVE.startswith("https://"), "the glasses only talk HTTPS"
         with httpx.Client(base_url=LIVE + "/", timeout=180) as c:
             yield c
         return
-    os.environ["PARKER_DEMO_KEY"] = KEY
-    os.environ["PARKER_DEMO_ACCOUNT"] = ACCOUNT
     sys.path.insert(0, os.path.dirname(__file__))
-    import demo_server
-    demo_server.KEY, demo_server.ACCOUNT = KEY, ACCOUNT
     from fastapi.testclient import TestClient
-    with TestClient(demo_server.app, base_url="http://test/parker/rokid/") as c:
+    if SERVER == "bridge":
+        from claude_channel.testing import bridge_with_fake_claude
+        app = bridge_with_fake_claude(tmp_path_factory.mktemp("channel"), KEY, ACCOUNT)[0]
+    else:
+        os.environ["PARKER_DEMO_KEY"] = KEY
+        os.environ["PARKER_DEMO_ACCOUNT"] = ACCOUNT
+        import demo_server
+        demo_server.KEY, demo_server.ACCOUNT = KEY, ACCOUNT
+        app = demo_server.app
+    with TestClient(app, base_url="http://test/parker/rokid/") as c:
         yield c
 
 
@@ -145,3 +152,7 @@ def test_home_board_shape(client):
     who = j.get("next_who") or ""
     assert len(who) <= 12 and " " not in who.strip(".").replace(". ", "."), \
         "next_who is initials only: the lens is readable by anyone beside you"
+    assert len(j.get("next_text") or "") <= 22, "next_text fits the wide tile"
+    labels = j.get("labels") or {}
+    assert isinstance(labels, dict) and set(labels) <= {"hq", "ledger", "gaps", "notes", "next"}
+    assert all(isinstance(v, str) and len(v) <= 14 for v in labels.values()), "a label fits its tile"
